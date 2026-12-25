@@ -42,5 +42,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
-      - name: Go's browser tests (swagger-client in Chromium)
-        run: ./conformance/browser.sh
+      - name: Go's browser tests (swagger-client in Chrome)
+        timeout-minutes: 15
+        run: CHROME_PATH="$(command -v google-chrome)" ./conformance/browser.sh
