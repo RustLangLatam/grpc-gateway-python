@@ -144,11 +144,7 @@ python -m grpc_tools.protoc -I protos --include_imports --descriptor_set_out=api
 
 ### 2. Install it
 
-Until the first release reaches PyPI, install it from GitHub:
-
 ```bash
-pip install "grpc-gateway-python @ git+https://github.com/RustLangLatam/grpc-gateway-python@main"
-# once released:
 pip install grpc-gateway-python            # add [yaml] to read service-config YAML files
 ```
 
@@ -389,7 +385,7 @@ CI runs both on every push and fails on any failure other than the two trailer t
 - [x] All four RPC types, `HttpBody`, field masks, form fallback
 - [x] FastAPI, Starlette, Litestar, Django integration
 - [x] Go integration suite in CI
-- [ ] Publish to PyPI (see [RELEASING.md](RELEASING.md))
+- [x] Published on PyPI (releases: [RELEASING.md](RELEASING.md))
 - [ ] Per-service upstream channels
 - [ ] OpenAPI output for the transcoded routes
 - [ ] HTTP/1.1 trailers, if an ASGI server adds them
