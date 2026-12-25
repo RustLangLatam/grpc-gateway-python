@@ -19,7 +19,8 @@ grep -q CHROME_PATH "$BROWSER/gulpfile.js" || sed -i \
   -e 's|chromium.launch({ headless: true })|chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH \|\| undefined })|' \
   -e "s|page.goto('http://localhost:8000')|page.goto('http://localhost:' + (process.env.PAGE_PORT \|\| 8000))|" \
   "$BROWSER/gulpfile.js"
-(cd "$BROWSER" && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD="${CHROME_PATH:+1}" npm install --no-audit --no-fund --loglevel=error)
+# Go's package.json runs "playwright install chromium" as postinstall: skip it when Chrome is given.
+(cd "$BROWSER" && npm install --no-audit --no-fund --loglevel=error ${CHROME_PATH:+--ignore-scripts})
 
 "$PYTHON" "$ROOT/conformance/browser_gateway.py" "$WORK/go-examples.pb" \
   "$GO/examples/internal/proto/examplepb/standalone_echo_service.yaml" \
