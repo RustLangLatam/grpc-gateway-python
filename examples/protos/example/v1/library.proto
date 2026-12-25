@@ -1,0 +1,139 @@
+syntax = "proto3";
+
+package example.v1;
+
+import "google/api/annotations.proto";
+import "google/api/httpbody.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+
+
+service LibraryService {
+  rpc GetBook(GetBookRequest) returns (Book) {
+    option (google.api.http) = {get: "/v1/{name=shelves/*/books/*}"};
+  }
+  rpc GetBookTitle(GetBookRequest) returns (Book) {
+    option (google.api.http) = {get: "/v1/{name=shelves/*/books/*}/title" response_body: "title"};
+  }
+  rpc CreateBook(CreateBookRequest) returns (Book) {
+    option (google.api.http) = {post: "/v1/{parent=shelves/*}/books" body: "book"};
+  }
+  rpc UpdateBook(UpdateBookRequest) returns (Book) {
+    option (google.api.http) = {patch: "/v1/{book.name=shelves/*/books/*}" body: "book"};
+  }
+  rpc DeleteBook(GetBookRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/{name=shelves/*/books/*}"};
+  }
+  rpc ArchiveBook(GetBookRequest) returns (Book) {
+    option (google.api.http) = {post: "/v1/{name=shelves/*/books/*}:archive" body: "*"};
+  }
+  rpc ListBooks(ListBooksRequest) returns (ListBooksResponse) {
+    option (google.api.http) = {
+      get: "/v1/{parent=shelves/*}/books"
+      additional_bindings {get: "/v1/books"}
+    };
+  }
+  rpc StreamBooks(ListBooksRequest) returns (stream Book) {
+    option (google.api.http) = {get: "/v1/{parent=shelves/*}/books:stream"};
+  }
+  rpc UploadBooks(stream Book) returns (UploadBooksResponse) {
+    option (google.api.http) = {post: "/v1/books:upload" body: "*"};
+  }
+  rpc Chat(stream ChatMessage) returns (stream ChatMessage) {
+    option (google.api.http) = {post: "/v1/chat" body: "*"};
+  }
+  rpc Download(DownloadRequest) returns (stream google.api.HttpBody) {
+    option (google.api.http) = {get: "/v1/files/{path=**}"};
+  }
+  rpc Echo(EchoMessage) returns (EchoMessage) {
+    option (google.api.http) = {
+      get: "/v1/echo/{id}"
+      additional_bindings {post: "/v1/echo" body: "*"}
+      additional_bindings {get: "/v1/echo/{id}/values/{values}"}
+    };
+  }
+  rpc Unannotated(EchoMessage) returns (EchoMessage);
+  // A long poll that only ends when the caller cancels it or its deadline passes.
+  rpc Hold(google.protobuf.Empty) returns (google.protobuf.Empty) {
+    option (google.api.http) = {get: "/v1/hold"};
+  }
+}
+
+enum Genre {
+  GENRE_UNSPECIFIED = 0;
+  FICTION = 1;
+  SCIENCE = 2;
+}
+
+message Book {
+  string name = 1;
+  string title = 2;
+  string author = 3;
+  int32 page_count = 4;
+  repeated string tags = 5;
+  Genre genre = 6;
+  google.protobuf.Timestamp published = 7;
+}
+
+message GetBookRequest {
+  string name = 1;
+}
+
+message CreateBookRequest {
+  string parent = 1;
+  Book book = 2;
+  string request_id = 3;
+}
+
+message UpdateBookRequest {
+  Book book = 1;
+  // Filled by the gateway from the PATCH body's fields when the client leaves it empty.
+  google.protobuf.FieldMask update_mask = 2;
+}
+
+message ListBooksRequest {
+  string parent = 1;
+  int32 page_size = 2;
+  repeated Genre genres = 3;
+}
+
+message ListBooksResponse {
+  repeated Book books = 1;
+}
+
+message UploadBooksResponse {
+  int32 count = 1;
+}
+
+message ChatMessage {
+  string text = 1;
+}
+
+message DownloadRequest {
+  string path = 1;
+}
+
+message Nested {
+  string value = 1;
+  int64 amount = 2;
+}
+
+message EchoMessage {
+  string id = 1;
+  int64 num = 2;
+  bool flag = 3;
+  Genre genre = 4;
+  repeated int32 values = 5;
+  map<string, string> labels = 6;
+  google.protobuf.Timestamp ts = 7;
+  Nested nested = 8;
+  double ratio = 9;
+  bytes blob = 10;
+  optional string opt = 11;
+  oneof choice {
+    string a = 12;
+    int32 b = 13;
+  }
+  map<string, string> metadata = 14;
+}
