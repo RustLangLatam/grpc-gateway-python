@@ -26,7 +26,8 @@ jobs:
       - run: python -m pytest --cov --cov-report=term-missing
 
   go-conformance:
-    runs-on: ubuntu-latest
+    # Go's browser tests pin a Playwright that cannot install Chromium on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
