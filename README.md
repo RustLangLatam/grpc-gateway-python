@@ -57,7 +57,7 @@ annotations at run time, so the gateway builds its routes when it starts. You ca
 
 - **JSON transcoding** with the protobuf JSON mapping (lowerCamelCase names, enums as strings,
   well-known types, `int64` as strings), with grpc-gateway's defaults: unpopulated fields are
-  printed and unknown fields are ignored.
+  printed (unset message fields as `null`, as Go's `protojson`) and unknown fields are ignored.
 - **Go compatibility**, checked against Go's own integration suite: 27 of its 29 tests pass, and the
   2 that fail need HTTP/1.1 trailers, which no ASGI server sends (see [Go Conformance](#go-conformance)).
   Covered behaviour includes `update_mask` inferred from `PATCH` bodies, the form-`POST` fallback
@@ -353,26 +353,35 @@ ASGI (see [Trailers](#framework-integration)). The gateway sends them where the 
 `tests/test_gateway.py::TestTrailers` checks that path.
 
 Go's suite covers only the 8 example services that have a Go server. After it, the script also runs
-`conformance/go_examples.py` on the other 17 services of `examples/internal/proto`, which have no
-server and no HTTP tests in Go (`WrappersService`, `OpaqueEcommerceService`, `Camel_Case_service`,
-the visibility and OpenAPI-merge services, ...):
+`conformance/go_examples.py` on the other 18 services: the 17 of `examples/internal/proto` that have
+no server and no HTTP tests in Go (`WrappersService`, `OpaqueEcommerceService`, `Camel_Case_service`,
+the visibility and OpenAPI-merge services, ...) and `examples/internal/helloworld`, whose path
+variables are wrapper types (`/say/int64val/{int64Val}`):
 
 - an echo server built from the descriptors answers every method;
-- each of their 33 bindings gets an HTTP request built from its template, and the values sent in
+- each of their 43 bindings gets an HTTP request built from its template, and the values sent in
   the path must come back;
-- value-level checks cover every wrapper type as a body, the opaque API's nested path variables and
-  streams, enum path variables and unbound methods.
+- value-level checks cover every wrapper type as a body and as a path variable, the opaque API's
+  nested path variables and streams, enum path variables and unbound methods.
 
-Result: 66 checks, 0 failures. It does not compare against Go's output for these services, since
+Result: 87 checks, 0 failures. It does not compare against Go's output for these services, since
 Go has no server for them.
+
+`conformance/browser.sh` runs the last part of `examples/`: the browser tests in
+`examples/internal/browser`, where the JavaScript `swagger-client` calls the gateway from Chromium
+(through Playwright), across origins, with the OpenAPI files Go generates. The gateway is mounted in
+Starlette, which adds CORS and serves those files, as Go's example gateway does. All 8 tests pass;
+Go's own spec file disables the other 2. They found one difference from Go, now fixed: unset message
+fields were left out of the JSON, where Go prints `null`, and the tests compare whole objects.
 
 To reproduce it (needs `go` and `git`):
 
 ```bash
 pip install -e . --group dev && ./conformance/run.sh   # SERVERS="uvicorn hypercorn" by default
+./conformance/browser.sh                               # needs node; PAGE_PORT if :8000 is taken
 ```
 
-CI runs it on every push and fails on any failure other than the two trailer tests.
+CI runs both on every push and fails on any failure other than the two trailer tests.
 
 ## Roadmap
 

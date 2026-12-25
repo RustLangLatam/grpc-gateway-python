@@ -163,6 +163,34 @@ def _json(body: bytes) -> Any:
         raise GatewayError.invalid_argument(f"invalid JSON body: {e}") from None
 
 
+def _with_nulls(msg: Message, value: Any) -> Any:
+    """As Go's protojson ``EmitUnpopulated``: unset fields with presence, outside any oneof, print as null.
+
+    ``MessageToDict`` already prints the others (scalars, repeated, maps); well-known types keep their
+    own JSON form.
+    """
+    if not isinstance(value, dict) or msg.DESCRIPTOR.full_name.startswith("google.protobuf."):
+        return value
+    for f in msg.DESCRIPTOR.fields:
+        if f.containing_oneof is not None:  # real oneofs and proto3 optional's synthetic ones
+            continue
+        if f.is_repeated:
+            items = value.get(f.json_name)
+            if is_map(f) and f.message_type.fields_by_name["value"].message_type is not None:
+                for k, v in getattr(msg, f.name).items():
+                    _with_nulls(v, items.get(str(k).lower() if isinstance(k, bool) else str(k)))
+            elif f.message_type is not None:
+                for v, item in zip(getattr(msg, f.name), items or (), strict=False):
+                    _with_nulls(v, item)
+        elif not f.has_presence:
+            continue
+        elif not msg.HasField(f.name):
+            value[f.json_name] = None
+        elif f.message_type is not None:
+            _with_nulls(getattr(msg, f.name), value.get(f.json_name))
+    return value
+
+
 def _initialized(msg: Message) -> Message:
     """Rejects a missing proto2 ``required`` field with 400, as Go's protojson does."""
     errors: list[str] = []
@@ -271,7 +299,7 @@ class Transcoder:
 
     def to_json(self, msg: Message) -> str:
         value = json_format.MessageToDict(msg, always_print_fields_with_no_presence=True, descriptor_pool=self._pool)
-        return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+        return json.dumps(_with_nulls(msg, value), separators=(",", ":"), ensure_ascii=False)
 
     def encode_response(self, route: Route, msg: Message, protobuf: bool) -> tuple[str, bytes]:
         """``(content_type, body)`` for a response message, honouring ``response_body``."""

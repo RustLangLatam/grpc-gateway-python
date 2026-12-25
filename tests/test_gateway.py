@@ -315,3 +315,10 @@ class TestHardening:
         assert _encode_headers([("www-authenticate", "bad\r\nSet-Cookie: x=1 令牌")]) == [
             (b"www-authenticate", b"badSet-Cookie: x=1 ??")
         ]
+
+
+class TestUnpopulatedFields:
+    async def test_unset_message_fields_print_as_null_like_go(self, client):
+        # Go's default marshaler (protojson EmitUnpopulated) prints them; swagger clients expect the keys.
+        r = await client.get("/v1/shelves/1/books/1")
+        assert r.json()["published"] is None

@@ -27,5 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mounting in FastAPI, Starlette, Litestar and Django (`fallback=`), tested in `tests/test_frameworks.py`.
 - `load_balancing_policy`, validated at start-up.
 - `conformance/run.sh`: Go grpc-gateway's integration suite against uvicorn and Hypercorn (27/29;
-  the two failures need HTTP/1.1 trailers), and `conformance/go_examples.py` for the 17 example
-  services Go's suite does not cover.
+  the two failures need HTTP/1.1 trailers), `conformance/go_examples.py` for the 18 example
+  services Go's suite does not cover (helloworld included), and `conformance/browser.sh` for Go's
+  browser tests (`swagger-client` in Chromium).
+- Unset message fields print as `null`, as Go's `protojson` with `EmitUnpopulated`.

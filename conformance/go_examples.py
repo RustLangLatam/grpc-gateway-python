@@ -74,6 +74,10 @@ def convert(request, out: Descriptor, pool):
     if request.DESCRIPTOR is out:
         return request
     message = cls()
+    if out.full_name == "grpc.gateway.examples.internal.helloworld.HelloReply":
+        # Greeter replies with a string: put the request it received there, so the HTTP side can check it.
+        message.message = json.dumps(json_format.MessageToDict(request, descriptor_pool=pool), sort_keys=True)
+        return message
     with contextlib.suppress(json_format.ParseError):
         json_format.ParseDict(
             json_format.MessageToDict(request, descriptor_pool=pool),
@@ -140,6 +144,14 @@ def field_at(type_: Descriptor, path: str) -> FieldDescriptor:
 
 def sample(type_: Descriptor, path: str, pattern: str | None) -> str:
     f = field_at(type_, path)
+    if (
+        f.message_type is not None
+        and f.message_type.full_name.startswith("google.protobuf.")
+        and "value" in (f.message_type.fields_by_name)
+    ):
+        f = f.message_type.fields_by_name["value"]  # wrapper types bind like the value they wrap
+    if f.type == FieldDescriptor.TYPE_BYTES:
+        return "aGk="
     if f.type == FieldDescriptor.TYPE_ENUM:
         return f.enum_type.values[-1].name
     if f.cpp_type in (
@@ -210,7 +222,10 @@ async def specific_checks(c: httpx.AsyncClient, service: str) -> None:
             '"boolValue":true,"uint32Value":3,"uint64Value":"4","bytesValue":"aGk="}'
         )
         same_json("wrappers echo every type", await c.post("/v1/example/wrappers", content=every), every)
-        same_json("wrappers left empty stay absent", await c.post("/v1/example/wrappers", content="{}"), "{}")
+        # As Go's protojson EmitUnpopulated: unset message fields, wrappers included, print as null.
+        names = ("string", "int32", "int64", "float", "double", "bool", "uint32", "uint64", "bytes")
+        empty = json.dumps({f"{t}Value": None for t in names})
+        same_json("wrappers left empty print as null", await c.post("/v1/example/wrappers", content="{}"), empty)
         for path, sent, got in [
             ("/v1/testString", '"foo"', '"foo"'),
             ("/v1/testInt32", "-5", "-5"),
@@ -253,6 +268,24 @@ async def specific_checks(c: httpx.AsyncClient, service: str) -> None:
             activity.status_code == 200 and len(activity.text.splitlines()) == 2,
             activity,
         )
+    elif service == "Greeter":
+        for segment, value, field, expected in [
+            ("strval", "s", "strVal", "s"),
+            ("floatval", "1.5", "floatVal", 1.5),
+            ("doubleval", "2.5", "doubleVal", 2.5),
+            ("boolval", "true", "boolVal", True),
+            ("bytesval", "aGk=", "bytesVal", "aGk="),
+            ("bytesval", "aGk", "bytesVal", "aGk="),
+            ("int32val", "-3", "int32Val", -3),
+            ("uint32val", "3", "uint32Val", 3),
+            ("int64val", "-4", "int64Val", "-4"),
+            ("uint64val", "4", "uint64Val", "4"),
+        ]:
+            r = await c.get(f"/say/{segment}/{value}")
+            got = json.loads(obj(r).get("message") or "{}") if r.status_code == 200 else {}
+            expect(f"helloworld wrapper path variable {field}={value}", got.get(field) == expected, r)
+        r = await c.get("/say/int32val/x")
+        expect("helloworld invalid wrapper value is 400", r.status_code == 400, r)
     elif service == "Camel_Case_service":
         r = await c.post("/v1/camel_case/books", content='{"title":"t"}')
         expect("camel case body field echoed", obj(r).get("book", {}).get("title") == "t", r)

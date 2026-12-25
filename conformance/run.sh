@@ -23,7 +23,7 @@ grep -q EXTERNAL_GATEWAY "$GO/examples/internal/integration/main_test.go" || sed
 INC=$("$PYTHON" -c 'import pathlib, google.api.annotations_pb2 as a; print(pathlib.Path(a.__file__).parents[2])')
 WKT=$("$PYTHON" -c 'import pathlib, grpc_tools; print(pathlib.Path(grpc_tools.__file__).parent / "_proto")')
 (cd "$GO" && "$PYTHON" -m grpc_tools.protoc -I . -I "$INC" -I "$WKT" --include_imports \
-  --descriptor_set_out="$WORK/go-examples.pb" $(find examples/internal/proto -name '*.proto' | sort))
+  --descriptor_set_out="$WORK/go-examples.pb" $(find examples/internal/proto examples/internal/helloworld -name '*.proto' | sort))
 
 # Known gaps per ASGI server. Go's tests read Grpc-Trailer-* as real HTTP/1.1 trailers; uvicorn has no
 # ASGI trailers extension and Hypercorn offers it only over HTTP/2, so TestEcho and TestABE fail there.

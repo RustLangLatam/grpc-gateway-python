@@ -38,3 +38,8 @@ jobs:
           go-version: stable
       - run: python -m pip install --upgrade pip && pip install -e . --group dev
       - run: ./conformance/run.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Go's browser tests (swagger-client in Chromium)
+        run: ./conformance/browser.sh
